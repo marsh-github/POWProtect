@@ -1,0 +1,9 @@
+{
+  "listen_address": ":8080",
+  "upstream_address": "http://127.0.0.1:8081",
+  "requests_per_second": 10,
+  "burst_capacity": 20,
+  "maximum_body_bytes": 1048576,
+  "certificate_file": "",
+  "private_key_file": ""
+}
