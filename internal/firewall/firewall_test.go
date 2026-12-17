@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -20,7 +21,7 @@ func TestRequestFirewallBlocksSuspiciousTargets(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			handler := NewRequestFirewall(1024).Middleware(http.HandlerFunc(func(responseWriter http.ResponseWriter, _ *http.Request) {
+			handler := testFirewall(1024).Middleware(http.HandlerFunc(func(responseWriter http.ResponseWriter, _ *http.Request) {
 				responseWriter.WriteHeader(http.StatusNoContent)
 			}))
 			request := httptest.NewRequest(http.MethodGet, testCase.path, nil)
@@ -36,7 +37,7 @@ func TestRequestFirewallBlocksSuspiciousTargets(t *testing.T) {
 }
 
 func TestRequestFirewallRejectsOversizedBody(t *testing.T) {
-	handler := NewRequestFirewall(4).Middleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+	handler := testFirewall(4).Middleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Fatal("next handler was called for an oversized body")
 	}))
 	request := httptest.NewRequest(http.MethodPost, "/", strings.NewReader("12345"))
@@ -51,7 +52,7 @@ func TestRequestFirewallRejectsOversizedBody(t *testing.T) {
 
 func TestRequestFirewallForwardsAllowedBodyUnchanged(t *testing.T) {
 	const payload = `{"message":"ordinary content"}`
-	handler := NewRequestFirewall(1024).Middleware(http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
+	handler := testFirewall(1024).Middleware(http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 		body, readError := io.ReadAll(request.Body)
 		if readError != nil {
 			t.Errorf("read forwarded body: %v", readError)
@@ -73,7 +74,7 @@ func TestRequestFirewallForwardsAllowedBodyUnchanged(t *testing.T) {
 }
 
 func TestRequestFirewallRejectsUnsupportedMethods(t *testing.T) {
-	handler := NewRequestFirewall(1024).Middleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+	handler := testFirewall(1024).Middleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Fatal("next handler was called for an unsupported method")
 	}))
 	request := httptest.NewRequest(http.MethodTrace, "/", nil)
@@ -84,4 +85,9 @@ func TestRequestFirewallRejectsUnsupportedMethods(t *testing.T) {
 	if responseRecorder.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want %d", responseRecorder.Code, http.StatusMethodNotAllowed)
 	}
+}
+
+func testFirewall(maximumBodyBytes int64) *RequestFirewall {
+	pattern := regexp.MustCompile(`(?i)(<\s*script\b|\.\.[/\\]|union\s+select)`)
+	return NewRequestFirewall(maximumBodyBytes, 8192, 2, pattern)
 }

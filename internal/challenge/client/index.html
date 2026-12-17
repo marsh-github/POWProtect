@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Challenge</title>
+        <link rel="icon" type="image/x-icon" href="/favicon.ico">
+        <link rel="stylesheet" href="/style.css">
+    </head>
+    <body>
+        <main id="pow-challenge">
+            <div class="challenge-content">
+                <svg class="challenge-icon" viewBox="0 0 512 512" role="img" aria-label="POWProtect">
+                    <path class="challenge-icon-outline" d="M256 32 448 143V369L256 480 64 369V293M64 219V143L256 32"/>
+                    <circle class="challenge-icon-outline" cx="256" cy="256" r="72"/>
+                    <path class="challenge-icon-accent" d="M104 216 160 250a7 7 0 0 1 0 12l-56 34a8 8 0 0 1-12-7v-21H20a12 12 0 0 1 0-24h72v-21a8 8 0 0 1 12-7Z"/>
+                </svg>
+
+                <p id="pow-status" aria-live="polite">Loading challenge...</p>
+                <label class="console-label" for="pow-console">Solver output</label>
+                
+                <pre id="pow-console" role="log" aria-live="off"></pre>
+            </div>
+        </main>
+
+        <!-- REQUEST_ID_FOOTER -->
+        <script src="/pow-solver.js"></script>
+    </body>
+</html>

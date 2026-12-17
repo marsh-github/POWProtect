@@ -6,11 +6,6 @@ import (
 	"time"
 )
 
-const (
-	maximumTrackedClients = 10000
-	clientInactivityLimit = 10 * time.Minute
-)
-
 type clientBucket struct {
 	availableTokens float64
 	lastRefillTime  time.Time
@@ -18,36 +13,47 @@ type clientBucket struct {
 }
 
 type RequestRateLimiter struct {
-	mutex             sync.Mutex
-	clientBuckets     map[string]clientBucket
-	requestsPerSecond float64
-	burstCapacity     float64
-	requestCount      uint64
-	currentTime       func() time.Time
+	mutex                       sync.Mutex
+	clientBuckets               map[string]clientBucket
+	requestsPerSecond           float64
+	burstCapacity               float64
+	requestCount                uint64
+	currentTime                 func() time.Time
+	maximumTrackedClients       int
+	clientInactivityLimit       time.Duration
+	cleanupRequestCountInterval uint64
 }
 
-func NewRequestRateLimiter(requestsPerSecond float64, burstCapacity int) *RequestRateLimiter {
+func NewRequestRateLimiter(requestsPerSecond float64, burstCapacity int, limiterOptions LimitOptions) *RequestRateLimiter {
 	return &RequestRateLimiter{
-		clientBuckets:     make(map[string]clientBucket),
-		requestsPerSecond: requestsPerSecond,
-		burstCapacity:     float64(burstCapacity),
-		currentTime:       time.Now,
+		clientBuckets:               make(map[string]clientBucket),
+		requestsPerSecond:           requestsPerSecond,
+		burstCapacity:               float64(burstCapacity),
+		currentTime:                 time.Now,
+		maximumTrackedClients:       limiterOptions.MaximumTrackedClients,
+		clientInactivityLimit:       limiterOptions.ClientInactivityLimit,
+		cleanupRequestCountInterval: limiterOptions.CleanupRequestCountInterval,
 	}
 }
 
-// AllowRequest reports whether the client has a token and the wait before its next token.
+type LimitOptions struct {
+	MaximumTrackedClients       int
+	ClientInactivityLimit       time.Duration
+	CleanupRequestCountInterval uint64
+}
+
 func (limiter *RequestRateLimiter) AllowRequest(clientKey string) (bool, time.Duration) {
 	currentTime := limiter.currentTime()
 	limiter.mutex.Lock()
 	defer limiter.mutex.Unlock()
 
 	limiter.requestCount++
-	if limiter.requestCount%128 == 0 {
+	if limiter.cleanupRequestCountInterval > 0 && limiter.requestCount%limiter.cleanupRequestCountInterval == 0 {
 		limiter.removeExpiredClients(currentTime)
 	}
 
 	trackedBucket, bucketExists := limiter.clientBuckets[clientKey]
-	if !bucketExists && len(limiter.clientBuckets) >= maximumTrackedClients {
+	if !bucketExists && len(limiter.clientBuckets) >= limiter.maximumTrackedClients {
 		limiter.removeLeastRecentlySeenClient()
 	}
 	if !bucketExists {
@@ -78,7 +84,7 @@ func (limiter *RequestRateLimiter) AllowRequest(clientKey string) (bool, time.Du
 
 func (limiter *RequestRateLimiter) removeExpiredClients(currentTime time.Time) {
 	for clientKey, clientBucket := range limiter.clientBuckets {
-		if currentTime.Sub(clientBucket.lastSeenTime) > clientInactivityLimit {
+		if currentTime.Sub(clientBucket.lastSeenTime) > limiter.clientInactivityLimit {
 			delete(limiter.clientBuckets, clientKey)
 		}
 	}

@@ -2,6 +2,6 @@ package proxy
 
 import "crypto/tls"
 
-func transportSecurityConfiguration() *tls.Config {
-	return &tls.Config{MinVersion: tls.VersionTLS12}
+func transportSecurityConfiguration(minimumVersion uint16) *tls.Config {
+	return &tls.Config{MinVersion: minimumVersion}
 }

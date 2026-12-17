@@ -1,0 +1,122 @@
+html, body {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  min-height: 100vh;
+  background-color: #F5F4F0;
+}
+
+#pow-challenge {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+}
+
+.challenge-content {
+  display: grid;
+  justify-items: center;
+  gap: 1.5rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+#request-id-footer {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  left: 1rem;
+  color: #777;
+  font: 0.75rem/1.5 system-ui, sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+#request-id-footer code {
+  font: inherit;
+}
+
+.challenge-icon {
+  display: block;
+  width: min(12rem, 55vw);
+  height: auto;
+}
+
+.challenge-icon-outline {
+  fill: none;
+  stroke: #252831;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 28;
+}
+
+.challenge-icon-accent {
+  fill: #ffb000;
+}
+
+#pow-status {
+  margin: 0;
+  color: #252831;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.console-label {
+  justify-self: start;
+  color: #252831;
+  font: 0.75rem/1.5 system-ui, sans-serif;
+}
+
+#pow-console {
+  width: min(42rem, calc(100vw - 4rem));
+  height: 8rem;
+  box-sizing: border-box;
+  margin: -1.25rem 0 0;
+  padding: 0.75rem;
+  overflow: auto;
+  border-radius: 0.5rem;
+  background: #252831;
+  color: #B8F28B;
+  font: 0.7rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
+  text-align: left;
+  white-space: pre;
+}
+
+.status-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.06em;
+  margin-left: 0.04em;
+  font-size: 1.35em;
+  line-height: 1;
+}
+
+.status-ellipsis span {
+  animation: status-ellipsis-wave 0.9s ease-in-out infinite;
+}
+
+.status-ellipsis span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.status-ellipsis span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes status-ellipsis-wave {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-0.3em); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-ellipsis span { animation: none; }
+}
+
+@media (prefers-color-scheme: dark) {
+  body { background-color: #16181D; }
+  .challenge-icon-outline { stroke: #F5F4F0; }
+  #pow-status { color: #F5F4F0; }
+  #request-id-footer { color: #A6A8AD; }
+  .console-label { color: #F5F4F0; }
+}

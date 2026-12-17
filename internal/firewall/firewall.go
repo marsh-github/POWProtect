@@ -9,37 +9,65 @@ import (
 	"strings"
 )
 
-const maximumRequestTargetBytes = 8 << 10
-
-var suspiciousInputPattern = regexp.MustCompile(`(?i)(<\s*script\b|javascript\s*:|on[a-z]+\s*=|\.\.[/\\]|%2e%2e|union\s+select|select\b.{0,80}\bfrom\b|(?:^|[\s'"])or\s+['"]?\d+['"]?\s*=\s*['"]?\d+|--(?:\s|$)|/\*|\b(?:sleep|benchmark)\s*\()`)
-
 type RequestFirewall struct {
-	maximumBodyBytes int64
+	maximumBodyBytes                int64
+	maximumRequestTargetBytes       int64
+	maximumRequestTargetDecodeDepth int
+	suspiciousInputPattern          *regexp.Regexp
 }
 
-func NewRequestFirewall(maximumBodyBytes int64) *RequestFirewall {
-	return &RequestFirewall{maximumBodyBytes: maximumBodyBytes}
+func NewRequestFirewall(maximumBodyBytes int64, maximumRequestTargetBytes int64, maximumRequestTargetDecodeDepth int, suspiciousInputPattern *regexp.Regexp) *RequestFirewall {
+	return &RequestFirewall{
+		maximumBodyBytes:                maximumBodyBytes,
+		maximumRequestTargetBytes:       maximumRequestTargetBytes,
+		maximumRequestTargetDecodeDepth: maximumRequestTargetDecodeDepth,
+		suspiciousInputPattern:          suspiciousInputPattern,
+	}
 }
 
 func (firewall *RequestFirewall) Middleware(next http.Handler) http.Handler {
+	return firewall.middleware(next, nil, false)
+}
+
+func (firewall *RequestFirewall) MiddlewareWithSuspiciousHandler(next, suspiciousHandler http.Handler) http.Handler {
+	return firewall.middleware(next, suspiciousHandler, false)
+}
+
+func (firewall *RequestFirewall) MiddlewareWithAlwaysActiveHandler(next, suspiciousHandler http.Handler) http.Handler {
+	return firewall.middleware(next, suspiciousHandler, true)
+}
+
+func (firewall *RequestFirewall) middleware(next, suspiciousHandler http.Handler, alwaysActive bool) http.Handler {
 	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 		if !isAllowedMethod(request.Method) {
 			http.Error(responseWriter, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
 
-		if len(request.URL.RequestURI()) > maximumRequestTargetBytes {
+		if int64(len(request.URL.RequestURI())) > firewall.maximumRequestTargetBytes {
 			http.Error(responseWriter, "request target too large", http.StatusRequestURITooLong)
 			return
 		}
-		if containsSuspiciousInput(requestTargetVariants(request)) {
+		if !alwaysActive && firewall.containsSuspiciousInput(requestTargetVariants(request, firewall.maximumRequestTargetDecodeDepth)) {
+			if suspiciousHandler != nil {
+				suspiciousHandler.ServeHTTP(responseWriter, request)
+				return
+			}
 			http.Error(responseWriter, "request blocked by WAF", http.StatusForbidden)
 			return
 		}
 
-		statusCode, message := validateAndRestoreRequestBody(request, firewall.maximumBodyBytes)
+		statusCode, message, suspicious := firewall.validateAndRestoreRequestBody(request, firewall.maximumBodyBytes)
 		if statusCode != 0 {
 			http.Error(responseWriter, message, statusCode)
+			return
+		}
+		if suspicious || alwaysActive {
+			if suspiciousHandler != nil {
+				suspiciousHandler.ServeHTTP(responseWriter, request)
+				return
+			}
+			http.Error(responseWriter, "request blocked by WAF", http.StatusForbidden)
 			return
 		}
 
@@ -57,10 +85,10 @@ func isAllowedMethod(method string) bool {
 	}
 }
 
-func requestTargetVariants(request *http.Request) string {
+func requestTargetVariants(request *http.Request, maximumDecodeDepth int) string {
 	target := request.URL.RequestURI()
 	decoded := target
-	for decodeAttempt := 0; decodeAttempt < 2; decodeAttempt++ {
+	for decodeAttempt := 0; decodeAttempt < maximumDecodeDepth; decodeAttempt++ {
 		next, decodeError := url.QueryUnescape(decoded)
 		if decodeError != nil || next == decoded {
 			break
@@ -70,39 +98,34 @@ func requestTargetVariants(request *http.Request) string {
 	return target + "\n" + decoded
 }
 
-func validateAndRestoreRequestBody(request *http.Request, maximumBodyBytes int64) (int, string) {
+func (firewall *RequestFirewall) validateAndRestoreRequestBody(request *http.Request, maximumBodyBytes int64) (int, string, bool) {
 	if request.Body == nil || request.Body == http.NoBody {
-		return 0, ""
+		return 0, "", false
 	}
 
 	body, readError := io.ReadAll(io.LimitReader(request.Body, maximumBodyBytes+1))
 	if readError != nil {
-		return http.StatusBadRequest, "unable to read request body"
+		return http.StatusBadRequest, "unable to read request body", false
 	}
 	_ = request.Body.Close()
 	if int64(len(body)) > maximumBodyBytes {
-		return http.StatusRequestEntityTooLarge, "request body too large"
+		return http.StatusRequestEntityTooLarge, "request body too large", false
 	}
 
 	request.Body = io.NopCloser(bytes.NewReader(body))
 	request.ContentLength = int64(len(body))
 	request.TransferEncoding = nil
-	if isInspectableBody(request.Header.Get("Content-Type")) && containsSuspiciousInput(string(body)) {
-		return http.StatusForbidden, "request blocked by WAF"
+	if isInspectableBody(request.Header.Get("Content-Type")) && firewall.containsSuspiciousInput(string(body)) {
+		return 0, "", true
 	}
-	return 0, ""
+	return 0, "", false
 }
 
 func isInspectableBody(contentType string) bool {
 	mediaType := strings.ToLower(strings.TrimSpace(strings.SplitN(contentType, ";", 2)[0]))
-	return strings.HasPrefix(mediaType, "text/") ||
-		mediaType == "application/json" ||
-		mediaType == "application/x-www-form-urlencoded" ||
-		strings.HasSuffix(mediaType, "+json") ||
-		strings.HasSuffix(mediaType, "+xml") ||
-		mediaType == "application/xml"
+	return strings.HasPrefix(mediaType, "text/") || mediaType == "application/json" || mediaType == "application/x-www-form-urlencoded" || strings.HasSuffix(mediaType, "+json") || strings.HasSuffix(mediaType, "+xml") || mediaType == "application/xml"
 }
 
-func containsSuspiciousInput(input string) bool {
-	return suspiciousInputPattern.MatchString(input)
+func (firewall *RequestFirewall) containsSuspiciousInput(input string) bool {
+	return firewall.suspiciousInputPattern.MatchString(input)
 }
