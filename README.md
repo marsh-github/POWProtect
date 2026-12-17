@@ -1,3 +1,7 @@
+> POWProtect is still a work in progress
+>
+> If you have any new features you'd like to see added, don't be shy to submitting a pull request :)
+
 ![POWProtect](https://raw.githubusercontent.com/marsh-github/POWProtect/refs/heads/main/powprotect.png)
 
 # POWProtect
