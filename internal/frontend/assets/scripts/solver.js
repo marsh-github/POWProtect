@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const mount = document.getElementById("pow-challenge");
+  const mount = document.querySelector(".page-shell");
   const status = document.getElementById("pow-status");
   const output = document.getElementById("pow-console");
   if (!mount || !status || !output) {
@@ -90,7 +90,7 @@
   }
 
   async function loadSolverModule() {
-    const response = await fetch("/pow-solver.wasm", {
+    const response = await fetch("/assets/wasm/pow-solver.wasm", {
       cache: "no-store"
     });
 
@@ -144,7 +144,7 @@
 
       try {
         for (let lane = 0; lane < workerCount; lane += 1) {
-          const worker = new Worker("/pow-solver-worker.js");
+          const worker = new Worker("/assets/scripts/solver-worker.js");
           workers.push(worker);
           worker.addEventListener("message", function (event) {
             if (event.data && typeof event.data.output === "string") {

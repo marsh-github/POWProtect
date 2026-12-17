@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"math"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -15,6 +16,7 @@ import (
 	"marsh-github/POWProtect/internal/challenge"
 	"marsh-github/POWProtect/internal/config"
 	"marsh-github/POWProtect/internal/firewall"
+	"marsh-github/POWProtect/internal/frontend"
 	"marsh-github/POWProtect/internal/ratelimit"
 	"marsh-github/POWProtect/internal/tokens"
 )
@@ -89,7 +91,14 @@ func NewReverseProxyHandler(settings config.ProxySettings) (http.Handler, error)
 	}
 	reverseProxy.ErrorHandler = func(responseWriter http.ResponseWriter, request *http.Request, proxyError error) {
 		log.Printf("upstream request failed for %s: %v", request.URL.Path, proxyError)
-		http.Error(responseWriter, "upstream unavailable", http.StatusBadGateway)
+
+		statusCode := http.StatusBadGateway
+		var networkError net.Error
+		if errors.As(proxyError, &networkError) && networkError.Timeout() {
+			statusCode = http.StatusGatewayTimeout
+		}
+
+		frontend.ServeUpstreamErrorPage(responseWriter, request, statusCode)
 	}
 
 	limiter := ratelimit.NewRequestRateLimiter(settings.RequestsPerSecond, settings.BurstCapacity, ratelimit.LimitOptions{

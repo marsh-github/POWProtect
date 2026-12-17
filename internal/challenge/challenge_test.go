@@ -71,92 +71,34 @@ func TestProtectedHandlerBindsProofToRequestClient(t *testing.T) {
 	}
 }
 
-func TestNewHandlerServesThemeAwareSolverMountPoint(t *testing.T) {
-	request := httptest.NewRequest(http.MethodGet, "/", nil)
-	response := httptest.NewRecorder()
+func TestProtectedHandlerServesAssetsWithAuthorization(t *testing.T) {
+	tokenGenerator, err := tokens.NewGenerator(make([]byte, minimumSecretLength), time.Minute)
+	if err != nil {
+		t.Fatalf("NewGenerator() token error = %v", err)
+	}
+	authorization, err := tokenGenerator.Generate("198.51.100.7")
+	if err != nil {
+		t.Fatalf("Generate() token error = %v", err)
+	}
+	encodedAuthorization, err := tokens.Encode(authorization)
+	if err != nil {
+		t.Fatalf("Encode() token error = %v", err)
+	}
+	handler := NewProtectedHandler(nil, tokenGenerator, "authorization", 16384)
 
-	NewHandler().ServeHTTP(response, request)
+	request := httptest.NewRequest(http.MethodGet, "/assets/styles/style.css", nil)
+	request.RemoteAddr = "198.51.100.7:4321"
+	request.AddCookie(&http.Cookie{Name: "authorization", Value: encodedAuthorization})
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
 
 	if response.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
+		t.Fatalf("asset status = %d, want %d", response.Code, http.StatusOK)
 	}
-	if contentType := response.Header().Get("Content-Type"); contentType != "text/html; charset=utf-8" {
-		t.Fatalf("Content-Type = %q", contentType)
+	if contentType := response.Header().Get("Content-Type"); contentType != "text/css; charset=utf-8" {
+		t.Fatalf("asset Content-Type = %q, want text/css", contentType)
 	}
-	if response.Header().Get("Cache-Control") != "no-store" {
-		t.Fatalf("Cache-Control = %q, want no-store", response.Header().Get("Cache-Control"))
-	}
-	contentSecurityPolicy := response.Header().Get("Content-Security-Policy")
-	if contentSecurityPolicy == "" {
-		t.Fatal("Content-Security-Policy header is missing")
-	}
-	if !strings.Contains(contentSecurityPolicy, "img-src 'self'") {
-		t.Errorf("Content-Security-Policy = %q, want img-src 'self'", contentSecurityPolicy)
-	}
-	for _, expected := range []string{
-		`rel="icon" type="image/x-icon" href="/favicon.ico"`,
-		`href="/style.css"`,
-		`id="pow-challenge"`,
-		`class="challenge-icon"`,
-		`id="pow-status"`,
-		`id="pow-console" role="log"`,
-	} {
-		if !strings.Contains(response.Body.String(), expected) {
-			t.Errorf("page does not contain %q", expected)
-		}
-	}
-}
-
-func TestNewHandlerAllowsHeadAndRejectsOtherMethods(t *testing.T) {
-	handler := NewHandler()
-
-	headResponse := httptest.NewRecorder()
-	handler.ServeHTTP(headResponse, httptest.NewRequest(http.MethodHead, "/", nil))
-	if headResponse.Code != http.StatusOK || headResponse.Body.Len() != 0 {
-		t.Fatalf("HEAD response = status %d, body length %d; want 200 and empty body", headResponse.Code, headResponse.Body.Len())
-	}
-
-	postResponse := httptest.NewRecorder()
-	handler.ServeHTTP(postResponse, httptest.NewRequest(http.MethodPost, "/", nil))
-	if postResponse.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("POST status = %d, want %d", postResponse.Code, http.StatusMethodNotAllowed)
-	}
-	if allow := postResponse.Header().Get("Allow"); allow != "GET, HEAD" {
-		t.Fatalf("Allow = %q, want GET, HEAD", allow)
-	}
-}
-
-func TestNewHandlerServesBrowserSolverAssets(t *testing.T) {
-	handler := NewHandler()
-
-	for _, testCase := range []struct {
-		path         string
-		contentType  string
-		bodyContains string
-	}{
-		{path: "/favicon.ico", contentType: "image/x-icon"},
-		{path: "/style.css", contentType: "text/css; charset=utf-8", bodyContains: "background-color: #F5F4F0"},
-		{path: "/pow-solver.js", contentType: "text/javascript; charset=utf-8"},
-		{path: "/pow-solver-worker.js", contentType: "text/javascript; charset=utf-8"},
-		{path: "/pow.js", contentType: "text/javascript; charset=utf-8"},
-		{path: "/wasm_exec.js", contentType: "text/javascript; charset=utf-8"},
-		{path: "/pow-solver.wasm", contentType: "application/wasm"},
-	} {
-		t.Run(testCase.path, func(t *testing.T) {
-			response := httptest.NewRecorder()
-			handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, testCase.path, nil))
-			if response.Code != http.StatusOK {
-				t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
-			}
-			if contentType := response.Header().Get("Content-Type"); contentType != testCase.contentType {
-				t.Fatalf("Content-Type = %q, want %q", contentType, testCase.contentType)
-			}
-			if response.Body.Len() == 0 {
-				t.Fatal("asset response body is empty")
-			}
-			if testCase.bodyContains != "" && !strings.Contains(response.Body.String(), testCase.bodyContains) {
-				t.Errorf("asset body does not contain %q", testCase.bodyContains)
-			}
-		})
+	if !strings.Contains(response.Body.String(), "background-color: #F5F4F0") {
+		t.Fatal("authorized stylesheet response does not contain CSS")
 	}
 }

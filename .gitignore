@@ -1,0 +1,2 @@
+internal/frontend/assets/wasm/*.wasm
+internal/frontend/assets/scripts/wasm_exec.js

@@ -4,12 +4,12 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Challenge</title>
-        <link rel="icon" type="image/x-icon" href="/favicon.ico">
-        <link rel="stylesheet" href="/style.css">
+        <link rel="icon" type="image/x-icon" href="/assets/images/favicon.ico">
+        <link rel="stylesheet" href="/assets/styles/style.css">
     </head>
     <body>
-        <main id="pow-challenge">
-            <div class="challenge-content">
+        <main class="page-shell">
+            <div class="page-content">
                 <svg class="challenge-icon" viewBox="0 0 512 512" role="img" aria-label="POWProtect">
                     <path class="challenge-icon-outline" d="M256 32 448 143V369L256 480 64 369V293M64 219V143L256 32"/>
                     <circle class="challenge-icon-outline" cx="256" cy="256" r="72"/>
@@ -23,7 +23,9 @@
             </div>
         </main>
 
-        <!-- REQUEST_ID_FOOTER -->
-        <script src="/pow-solver.js"></script>
+        {{if .RequestID}}
+        <footer id="request-id-footer">Request ID: <code>{{.RequestID}}</code> | <a href="https://github.com/marsh-github/POWProtect/" rel="noopener noreferrer">POWProtect</a></footer>
+        {{end}}
+        <script src="/assets/scripts/solver.js"></script>
     </body>
 </html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Service temporarily unavailable</title>
+        <link rel="icon" type="image/x-icon" href="/assets/images/favicon.ico">
+        <link rel="stylesheet" href="/assets/styles/style.css">
+    </head>
+    <body>
+        <main class="page-shell">
+            <section class="page-content error-content" role="alert">
+                <svg class="challenge-icon" viewBox="0 0 512 512" role="img" aria-label="POWProtect">
+                    <path class="challenge-icon-outline" d="M256 32 448 143V369L256 480 64 369V293M64 219V143L256 32"/>
+                    <circle class="challenge-icon-outline" cx="256" cy="256" r="72"/>
+                    <path class="challenge-icon-accent" d="M104 216 160 250a7 7 0 0 1 0 12l-56 34a8 8 0 0 1-12-7v-21H20a12 12 0 0 1 0-24h72v-21a8 8 0 0 1 12-7Z"/>
+                </svg>
+                <h1 class="error-code">{{.StatusCode}} {{.StatusText}}</h1>
+                <p>We couldn't contact the upstream server to process your request.</p>
+                <p class="error-hint">Please try again in a few minutes.</p>
+            </section>
+        </main>
+        {{if .RequestID}}
+        <footer id="request-id-footer">Request ID: <code>{{.RequestID}}</code> | <a href="https://github.com/marsh-github/POWProtect/" rel="noopener noreferrer">POWProtect</a></footer>
+        {{end}}
+    </body>
+</html>

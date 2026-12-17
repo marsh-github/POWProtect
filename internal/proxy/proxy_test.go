@@ -78,6 +78,46 @@ func TestReverseProxyHandlerProxiesAndAppliesMiddleware(t *testing.T) {
 	}
 }
 
+func TestReverseProxyHandlerServesErrorPageWhenUpstreamIsUnavailable(t *testing.T) {
+	upstreamServer := httptest.NewServer(http.NotFoundHandler())
+	upstreamAddress, parseError := url.Parse(upstreamServer.URL)
+	if parseError != nil {
+		t.Fatal(parseError)
+	}
+	upstreamServer.Close()
+
+	handler, handlerError := NewReverseProxyHandler(testProxySettings(upstreamAddress, 10, 10, 1024))
+	if handlerError != nil {
+		t.Fatalf("NewReverseProxyHandler() error = %v", handlerError)
+	}
+
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/page", nil))
+
+	if response.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusBadGateway)
+	}
+	if contentType := response.Header().Get("Content-Type"); contentType != "text/html; charset=utf-8" {
+		t.Fatalf("Content-Type = %q, want text/html", contentType)
+	}
+	for _, expected := range []string{
+		"This site is temporarily unavailable",
+		"We couldn't reach the upstream server",
+		"502 Bad Gateway",
+		"Request ID: <code>",
+	} {
+		if !strings.Contains(response.Body.String(), expected) {
+			t.Errorf("error page does not contain %q", expected)
+		}
+	}
+	if strings.Contains(response.Body.String(), "connection refused") {
+		t.Fatal("error page exposed upstream transport details")
+	}
+	if requestID := response.Header().Get(requestIDHeader); len(requestID) != 32 {
+		t.Fatalf("response request ID = %q; want a generated 128-bit ID", requestID)
+	}
+}
+
 func TestReverseProxyHandlerServesInterstitialForSuspiciousRequests(t *testing.T) {
 	upstreamCalled := false
 	upstreamServer := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
@@ -119,7 +159,7 @@ func TestReverseProxyHandlerServesInterstitialForSuspiciousRequests(t *testing.T
 			if contentType := responseRecorder.Header().Get("Content-Type"); contentType != "text/html; charset=utf-8" {
 				t.Fatalf("Content-Type = %q", contentType)
 			}
-			if !strings.Contains(responseRecorder.Body.String(), `id="pow-challenge"`) {
+			if !strings.Contains(responseRecorder.Body.String(), `class="page-shell"`) {
 				t.Fatal("response does not contain the interstitial mount point")
 			}
 			requestID := responseRecorder.Header().Get(requestIDHeader)
@@ -160,7 +200,7 @@ func TestReverseProxyHandlerChallengesEveryUnauthenticatedRequestInAlwaysActiveM
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want challenge response %d", response.Code, http.StatusOK)
 	}
-	if !strings.Contains(response.Body.String(), `id="pow-challenge"`) {
+	if !strings.Contains(response.Body.String(), `class="page-shell"`) {
 		t.Fatal("response does not contain the interstitial mount point")
 	}
 	if upstreamCalled {
@@ -235,6 +275,7 @@ func TestReverseProxyHandlerKeepsChallengeControlPlaneLocal(t *testing.T) {
 		status      int
 	}{
 		{method: http.MethodGet, path: "/pow/challenge", status: http.StatusOK},
+		{method: http.MethodGet, path: "/assets/styles/style.css", status: http.StatusOK},
 		{method: http.MethodGet, path: "/style.css", status: http.StatusOK},
 		{method: http.MethodPost, path: "/pow/verify", contentType: "application/json", body: strings.NewReader(`{}`), status: http.StatusBadRequest},
 	}

@@ -1,6 +1,6 @@
 "use strict";
 
-importScripts("/wasm_exec.js");
+importScripts("/assets/scripts/wasm_exec.js");
 
 self.onmessage = async function (event) {
   try {
@@ -18,7 +18,7 @@ self.onmessage = async function (event) {
         instance: await WebAssembly.instantiate(message.solverModule, go.importObject)
       };
     } else {
-      const response = await fetch("/pow-solver.wasm", {
+      const response = await fetch("/assets/wasm/pow-solver.wasm", {
         cache: "no-store"
       });
       
