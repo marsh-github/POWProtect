@@ -37,13 +37,13 @@ Each request is tracked by a unique 128-bit ID called `X-Request-ID`. POWProtect
 | Variable                             | Default               | Description                                                                                   |
 |--------------------------------------|-----------------------|-----------------------------------------------------------------------------------------------|
 | protection_mode                      | normal                | normal challenges suspicious requests; always_active challenges every unauthenticated request |
-| listen_address                       | 127.0.0.1:8080        | Address where the proxy will listen; non-loopback listeners require TLS certificates           |
+| listen_address                       | 127.0.0.1:8080        | Address where the proxy will listen; non-loopback listeners require TLS certificates          |
 | upstream_address                     | http://127.0.0.1:8081 | Address where the proxy will forward requests to (Origin/Upstream server)                     |
 | requests_per_second                  | 10                    | Limit on the number of individual requests per second                                         |
 | burst_capacity                       | 20                    | Maximum number of requests that can be made at once                                           |
 | maximum_body_bytes                   | 1048576               | Maximum number of bytes allowed in a packet body                                              |
-| certificate_file                     | N/A                   | Certificate path required for non-loopback listeners                                         |
-| private_key_file                     | N/A                   | Private key path required for non-loopback listeners                                         |
+| certificate_file                     | N/A                   | Certificate path required for non-loopback listeners                                          |
+| private_key_file                     | N/A                   | Private key path required for non-loopback listeners                                          |
 | minimum_tls_version                  | 1.2                   | Minimum TLS protocol version (1.2 or 1.3)                                                     |
 | maximum_body_bytes_limit             | 16777216              | Upper validation limit for request bodies                                                     |
 | maximum_request_target_bytes         | 8192                  | Maximum encoded request-target length                                                         |
