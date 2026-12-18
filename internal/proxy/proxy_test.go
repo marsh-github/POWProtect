@@ -101,8 +101,8 @@ func TestReverseProxyHandlerServesErrorPageWhenUpstreamIsUnavailable(t *testing.
 		t.Fatalf("Content-Type = %q, want text/html", contentType)
 	}
 	for _, expected := range []string{
-		"This site is temporarily unavailable",
-		"We couldn't reach the upstream server",
+		"Service temporarily unavailable",
+		"We couldn't contact the upstream server",
 		"502 Bad Gateway",
 		"Request ID: <code>",
 	} {

@@ -62,6 +62,8 @@ func TestServeUpstreamErrorPageUsesSharedPageTheme(t *testing.T) {
 		`class="challenge-icon"`,
 		`<h1 class="error-code">502 Bad Gateway</h1>`,
 		`502 Bad Gateway`,
+		"We couldn't contact the upstream server",
+		"Please try again in a few minutes.",
 		`Request ID: <code>test-request-id</code> | <a href="https://github.com/marsh-github/POWProtect/" rel="noopener noreferrer">POWProtect</a>`,
 	} {
 		if !strings.Contains(response.Body.String(), expected) {
