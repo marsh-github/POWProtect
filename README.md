@@ -17,6 +17,13 @@ POWProtect serves a small solver binary in WASM which makes it easy to split up 
 
 # Usage
 
+### Clone repository
+
+```bash
+git clone https://github.com/marsh-github/POWProtect.git
+cd ./POWProtect
+```
+
 ### Install packages, build WASM, test, and run
 
 ```bash
