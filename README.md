@@ -13,6 +13,8 @@ POWProtect is a Proof-of-Work HTTP/HTTPS reverse proxy designed to mitigate Laye
 
 To combat attackers, POWProtect employs Argon2d, a data-dependent hashing algorithm specifically built for Proof-of-Work applications. This falls in line with up-to-date specifications such as [RFC 9106](https://rfc-editor.org/rfc/rfc9106.html) which specifically mentions Argon2d as "suitable for cryptocurrencies and proof-of-work applications with no threats from side-channel timing attacks".
 
+POWProtect serves a small solver binary in WASM which makes it easy to split up work between multiple web workers (instances of the solver).
+
 # Usage
 
 ### Install packages, build WASM, test, and run
